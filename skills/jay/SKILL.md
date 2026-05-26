@@ -1,0 +1,208 @@
+---
+name: jay
+description: Batch-create journal todos with metadata (due date, description, priority) and optionally sync them to Jira OSMR via jira-sync
+allowed-tools: [Read, Write, Edit, Glob, Grep, "Bash(cat:*)", "Bash(python3:*)", "Bash(source:*)"]
+user_invocable: true
+---
+
+# Tasks — Batch Todo Creator with Jira Sync
+
+Parse a list of tasks from the user's input, create them in today's journal, and optionally push them to Jira OSMR. Supports metadata: due date, description, priority, and assignee. Also handles Jira sync operations across multiple days.
+
+## Arguments
+
+`$ARGUMENTS` contains the user's task list. Accepted formats:
+
+| Format | Example |
+|--------|---------|
+| Plain list | `Fix login bug, Write migration script, Update docs` |
+| Numbered list | `1. Fix login bug 2. Write migration script` |
+| Markdown list | `- Fix login bug\n- Write migration script` |
+| Natural language | `I need to fix the login bug by Friday, write a migration script (high priority), and update the docs` |
+| (empty) | Ask: "Give me a list of tasks. I'll create them in your journal and optionally push to Jira." |
+
+### Flags
+
+| Flag | Effect |
+|------|--------|
+| (none) | Create in journal only, ask about Jira sync after |
+| `--jira` | Create in journal AND push to Jira OSMR immediately |
+| `--sync` | Two-way sync with Jira (carry forward + pull + push) without creating new tasks. Supports date targets. |
+| `--dry-run` | Show what would be created without writing anything |
+| `--priority <level>` | Set default priority for all tasks: `low`, `medium`, `high`, `critical` (default: `medium`) |
+
+### Per-task metadata (inline)
+
+Users can annotate individual tasks with metadata using these patterns:
+
+| Annotation | Pattern | Example |
+|------------|---------|---------|
+| Due date | `due:YYYY-MM-DD`, `due:Friday`, `by Friday`, `by EOD`, `due:tomorrow` | `Fix bug due:2026-05-16` |
+| Priority | `p:high`, `priority:critical`, `!` (high), `!!` (critical) | `Fix bug !! due:Friday` |
+| Description | `-- <text>` or `desc:"<text>"` after the title | `Fix bug -- The auth callback returns 500 on SSO` |
+| Assignee | `@username` | `Fix bug @mike` |
+| Status | `status:in_progress`, `status:blocked` | `Fix bug status:in_progress` |
+
+If no metadata is provided, defaults are: priority `medium`, status `TODO`, no due date, no assignee.
+
+## Phase 0: Detect Sync-Only Requests
+
+If `$ARGUMENTS` is a sync request (e.g., "sync with jira", "sync yesterday and today", "please sync", "pull from jira") rather than a task list:
+
+1. Parse which days to sync from the request. Common patterns:
+   - "sync" / "sync with jira" → today only
+   - "sync yesterday" → yesterday only
+   - "sync yesterday and today" → both days, sequentially
+   - "sync this week" → last 7 days
+   - "sync 2026-05-14" → that specific date
+2. For each target day, run `python3 ~/bin/jira-sync sync --date <date>` sequentially
+3. Report results and skip to Phase 5 (Summary). Do NOT proceed to task creation phases.
+
+## Phase 1: Parse Input
+
+1. Split `$ARGUMENTS` into individual tasks, stripping flags
+2. For each task, extract:
+   - **title**: The core task text (strip metadata annotations)
+   - **status**: Default `TODO` unless overridden
+   - **priority**: From inline `p:` / `!` / `!!` annotation or `--priority` flag
+   - **due_date**: Parse relative dates (`Friday` → next Friday's date, `tomorrow` → tomorrow, `EOD` → today, `next week` → next Monday). Always resolve to `YYYY-MM-DD`
+   - **description**: Text after `--` or in `desc:"..."`
+   - **assignee**: From `@username`
+3. Resolve relative dates using today's date from the system
+
+## Phase 2: Generate Descriptions
+
+For every task that does **not** already have a user-supplied description (via `--` or `desc:`), generate a brief description (1-3 sentences) using three voices. Before generating, read the agent reference files:
+- `~/.claude/skills/style/references/vonnegut-agent.md`
+- `~/.claude/skills/style/references/eb-white-agent.md`
+- `~/.claude/skills/sid/references/sid-agent.md`
+
+Each voice contributes one perspective to form a single merged description:
+
+- **Vonnegut** asks: What is the human cost if this doesn't get done? Who benefits? Say it plainly.
+- **White** asks: What exactly needs to change, and where? Be specific, concrete, no wasted words.
+- **Sid** asks: What context would a developer need to pick this up cold? What's the architectural surface area?
+
+Synthesize all three into one concise description (not three separate paragraphs — one unified blurb). The description should be actionable and specific enough that someone unfamiliar with the task could start working on it.
+
+Example input: `Update prompt guide/template in archie-docs repository`
+Example generated description: `The prompt guide in archie-docs is stale — it doesn't reflect the current template structure or field requirements. Update the guide to match the latest prompt schema so new contributors aren't guessing at format.`
+
+Store the generated description as the sub-bullet line and pass it to Jira as the issue description.
+
+## Phase 3: Confirm
+
+Present the parsed tasks in a table for confirmation:
+
+```
+## Tasks to create
+
+| # | Title | Status | Priority | Due | Assignee | Description |
+|---|-------|--------|----------|-----|----------|-------------|
+| 1 | Fix login bug | TODO | critical | 2026-05-16 | @mike | Auth callback returns 500 |
+| 2 | Write migration | TODO | medium | — | — | — |
+
+Journal: ~/notes/2026/05/2026-05-14.md
+Jira sync: yes / no
+```
+
+If `--dry-run` is set, show the table and stop.
+
+Otherwise, ask: "Create these tasks?" (If the user provided `--jira`, note that Jira issues will also be created.)
+
+## Phase 4: Create
+
+### Journal entries
+
+1. Read today's journal file (create it if it doesn't exist using the `_journal_file` pattern from `~/.shell-config.d/journal.sh`)
+2. For each task, append a todo line to the journal file in this format:
+
+**Basic format (no metadata beyond status):**
+```
+- [TODO] Fix login bug
+```
+
+**With metadata — use an extended format that preserves all fields:**
+```
+- [TODO] Fix login bug {due:2026-05-16, p:critical, @mike}
+```
+
+The metadata block `{...}` goes at the end of the line after the title. Only include fields that have non-default values:
+- `due:YYYY-MM-DD` — only if a due date was specified
+- `p:low|high|critical` — only if priority is not `medium` (skip `p:medium` to reduce noise)
+- `@username` — only if an assignee was specified
+
+**Description** is stored as a sub-bullet on the next line:
+```
+- [TODO] Fix login bug {due:2026-05-16, p:critical, @mike}
+  - Auth callback returns 500 on SSO
+```
+
+This format is compatible with the existing `todos` shell function (it still matches the `- [STATUS]` grep pattern) and with `jira-sync` (it detects Jira keys after the status bracket).
+
+### Jira sync
+
+If `--jira` flag is set or user confirms Jira sync:
+
+1. Run `python3 ~/bin/jira-sync push` to create Jira issues for all unlinked todos
+
+```bash
+python3 ~/bin/jira-sync push
+```
+
+After push, the journal lines will have Jira keys embedded:
+```
+- [TODO] OSMR-47: Fix login bug {due:2026-05-16, p:critical, @mike}
+  - Auth callback returns 500 on SSO
+```
+
+If `jira-sync` is not set up (no credentials), warn the user and skip Jira sync. The journal entries are still created.
+
+#### Multi-day and cross-day sync
+
+When the user asks to sync specific days (e.g., "sync yesterday and today", "sync this week"), use the `--date` flag:
+
+```bash
+python3 ~/bin/jira-sync sync --date yesterday
+python3 ~/bin/jira-sync sync --date 2026-05-14
+python3 ~/bin/jira-sync sync --date today
+```
+
+The `sync` command automatically carries forward open (non-DONE) todos from the past 7 days into today's journal before pulling/pushing. This ensures tickets that were on previous days but not yet in today's journal appear without manual intervention.
+
+To carry forward without a full Jira sync:
+```bash
+python3 ~/bin/jira-sync carry-forward
+python3 ~/bin/jira-sync carry-forward --days 14
+```
+
+**When the user says "sync" without specifying days**, run `python3 ~/bin/jira-sync sync` (defaults to today with carry-forward). When they mention specific days, run sync for each day sequentially.
+
+## Phase 5: Summary
+
+Output a concise summary:
+
+```
+Created N tasks in ~/notes/2026/05/2026-05-14.md
+Synced to Jira: N issues created in OSMR (or "skipped — run jira-sync setup first")
+
+Run `todos` to see your list, `jsync` to sync later.
+```
+
+## Edge Cases
+
+- **Empty input**: Ask for tasks. Don't create anything.
+- **Single task**: Works fine — just creates one entry.
+- **Duplicate titles**: Warn but create anyway — the user may intend duplicates across different days.
+- **Past due dates**: Warn: "Due date 2026-05-10 is in the past — creating anyway."
+- **Invalid date**: Report and skip the date, create the task without a due date.
+- **No journal file**: Create it using the standard template (date header, `## Notes`, `## Todos`).
+- **jira-sync not installed or not configured**: Create journal entries, skip Jira, tell user how to set up.
+- **Very long task list (>20)**: Warn about overload, suggest splitting across days, but proceed if confirmed.
+- **Tasks with Jira keys already** (e.g., `OSMR-42: Fix bug`): Recognize the key, don't create a duplicate issue — just add to journal with the key.
+
+## Composability
+
+- After creating tasks: "Run `/next` to get a priority recommendation."
+- To sync later: "Run `jsync` to push to Jira."
+- To review: "Run `todos` to see today's full list."
