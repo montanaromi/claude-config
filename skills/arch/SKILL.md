@@ -1,7 +1,7 @@
 ---
 name: arch
 description: Extract mermaid diagrams from markdown tech specs, edit them visually in /preview, then export through /z to generate architecture-grounded Blitzy prompts
-allowed-tools: [Read, "Bash(find:*)", "Bash(python3:*)", "Bash(open:*)", "Bash(xdg-open:*)", "Bash(cat:*)", "Bash(wc:*)", "Bash(uname:*)", Skill]
+allowed-tools: [Read, Write, Edit, "Bash(find:*)", "Bash(python3:*)", "Bash(open:*)", "Bash(xdg-open:*)", "Bash(cat:*)", "Bash(wc:*)", "Bash(uname:*)", "Bash(curl:*)", Skill]
 ---
 
 # Arch — Mermaid Diagram Editor & Prompt Generator
@@ -15,6 +15,7 @@ Extract mermaid diagrams from a markdown file, edit them visually in the `/previ
 | Arg | Effect |
 |-----|--------|
 | `<filepath>` | Path to markdown file containing mermaid diagrams — extract and open in preview |
+| `edit <instruction>` | Conversational diagram editing — find a diagram, scroll preview to it, modify mermaid source |
 | `export` | Export edited diagrams from the current working document through `/z` |
 | *(empty)* | Ask: "Provide the path to a markdown file containing mermaid diagrams." |
 
@@ -40,6 +41,13 @@ Extract mermaid diagrams from a markdown file, edit them visually in the `/previ
 
         # Architecture Diagrams — {basename of source file}
 
+        **Diagrams ({N} total):**
+        - [1. {label}](#1-{slug})
+        - [2. {label}](#2-{slug})
+        - ...
+
+        ---
+
         ## 1. {label from nearest heading}
 
         ```mermaid
@@ -53,6 +61,8 @@ Extract mermaid diagrams from a markdown file, edit them visually in the `/previ
         ```
 
         (repeat for all extracted diagrams)
+
+   The table of contents at the top links to each diagram heading via anchor. Generate the slug by lowercasing the full heading text (e.g., `## 5. Authentication Flow` → `#5-authentication-flow`), replacing spaces with hyphens, and removing special characters. This enables in-browser navigation and is used by `/arch edit` to scroll the preview to a specific diagram.
 
 2. Write this file as `{source-name-without-extension}.arch.md` in the same directory as the source file.
    - Example: `/specs/system-design.md` → `/specs/system-design.arch.md`
@@ -135,6 +145,57 @@ Invoke the `/z` skill with a composed message that includes:
 
         The file is your deliverable: diagrams + prompt in one document.
 
+## Phase 3 — Edit (when `edit <instruction>` is provided)
+
+Conversational diagram editing. The user describes what to change in natural language. You find the diagram, scroll the preview to it, modify the mermaid source, and write the file back.
+
+### Step 1: Find the working document
+
+Same as Phase 2, Step 1 — locate the `.arch.md` file.
+
+### Step 2: Parse the instruction
+
+The instruction may reference a diagram by:
+- **Number:** "edit diagram 5" or "update #5"
+- **Name/label:** "edit the authentication flow" or "update parser architecture"
+- **Description:** "the diagram that shows the data model" or "the one with the API gateway"
+
+Read the working document, extract the list of diagram headings (from `## N. Label` lines), and resolve the user's reference to a specific diagram number. If ambiguous, list the candidates and ask.
+
+### Step 3: Scroll preview to the diagram
+
+1. Compute the anchor slug from the heading: lowercase, replace spaces with hyphens, remove special characters.
+   - Example: `## 5. Authentication Flow` → `5-authentication-flow`
+2. Call the preview server's scroll endpoint:
+   ```bash
+   curl -s -X POST http://127.0.0.1:<PORT>/api/scroll -H 'Content-Type: application/json' -d '{"anchor":"<slug>"}'
+   ```
+   To find the port, read `~/.claude/skills/preview/.preview-server.json` which contains `{"pid": ..., "port": ..., "files": [...]}`.
+3. Tell the user: "Scrolled preview to diagram {N}: {label}."
+
+### Step 4: Apply the edit
+
+1. Parse the user's edit instruction. Common operations:
+   - **Add a node:** "add a Redis cache between X and Y"
+   - **Remove a node:** "remove the monitoring service"
+   - **Add/change an edge:** "add a connection from A to B" or "make that edge dashed"
+   - **Rename:** "rename Auth Service to Identity Provider"
+   - **Restructure:** "move X above Y" or "group X and Y into a subgraph"
+
+2. Read the specific mermaid code block for diagram N from the working document.
+3. Modify the mermaid source to implement the requested change.
+4. Write the updated working document back to disk (preserving all other diagrams and content).
+5. Report: "Updated diagram {N}: {label}. Hit **Sync** in the preview to see the change."
+
+### Step 5: Follow-up edits
+
+After an edit, the user may send follow-up instructions without re-invoking `/arch edit`. Use conversation history to resolve references:
+- "make that connection dashed" → the connection just added
+- "now add a label to it" → the element just modified
+- "do the same thing to diagram 8" → apply a similar edit pattern
+
+If the follow-up is ambiguous, ask. Otherwise, repeat Steps 3-4 for the referenced diagram.
+
 ## Edge Cases
 
 - **Source file has no mermaid blocks:** Report clearly and exit. Do not create a working document.
@@ -144,6 +205,9 @@ Invoke the `/z` skill with a composed message that includes:
 - **Source file is not markdown:** Check extension. If not `.md`, warn but proceed if the file contains mermaid blocks.
 - **Working document has been manually edited with non-mermaid content:** Preserve all content. Only the mermaid blocks and the Generated Prompt section are managed by this skill.
 - **`/z` produces a multi-batch directive set:** Append all batches to the Generated Prompt section.
+- **Edit with no preview server running:** Warn: "Start the preview first with `/arch <filepath>` or `/preview <working-doc>`."
+- **Ambiguous diagram reference:** List matching candidates with their numbers and labels. Ask the user to clarify.
+- **Edit produces invalid mermaid syntax:** Write it anyway — the preview will show the mermaid error message inline, letting the user see what went wrong and request a fix.
 
 ## Composability
 
