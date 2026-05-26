@@ -16,12 +16,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-SKILLS = [
-    "onboard", "readme", "commit", "blitzy-pr", "test",
-    "aap", "dev-doc", "z", "tech-spec", "chuck", "logger", "use-case",
-]
-
-
 def claude_skills_dir() -> Path:
     return Path.home() / ".claude" / "skills"
 
@@ -30,13 +24,16 @@ def link_skills(skills_dir: Path) -> list[str]:
     skills_dir.mkdir(parents=True, exist_ok=True)
     linked = []
 
-    for name in SKILLS:
-        src = HERE / "skills" / name
-        dst = skills_dir / name
+    src_dir = HERE / "skills"
+    if not src_dir.is_dir():
+        print("  warning: skills/ directory not found")
+        return linked
 
+    for src in sorted(src_dir.iterdir()):
         if not src.is_dir():
-            print(f"  skip    {name} (not found in skills/)")
             continue
+        name = src.name
+        dst = skills_dir / name
 
         if dst.is_symlink():
             dst.unlink()
