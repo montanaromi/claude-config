@@ -1,18 +1,23 @@
 ---
 name: trace
-description: Parse and analyze trace files (JSON or plain text from ~/.traces/) to surface agent reasoning — decisions, task breakdowns, strategy shifts, and problem-solving narrative
-allowed-tools: [Read, Glob, Grep, "Bash(python3:*)"]
+description: Parse and analyze trace files (JSON or plain text) — reasoning analysis, screenshot extraction, source code recovery, spec conflict detection, QA verdict extraction, env/config discovery, and cross-trace pattern search
+allowed-tools: [Read, Glob, Grep, "Bash(python3:*)", "Bash(mkdir:*)"]
 ---
 
-# Trace — Agent Reasoning Analyzer
+# Trace — Agent Reasoning Analyzer + Artifact Extractor
 
-You are analyzing a trace file from Blitzy's agentic coding pipeline. The parser auto-detects the format:
+You are analyzing a trace file from Blitzy's agentic coding pipeline. Two modes are available:
+
+1. **Reasoning analysis** (default): surfaces the agent's decisions, task breakdowns, strategy shifts, and problem-solving narrative
+2. **Artifact extraction** (`--extract`): pulls concrete artifacts out of traces — screenshots, source code, spec conflicts, QA verdicts, self-healing events, env/config, or pattern search results
+
+The parser auto-detects format:
 - **Plain text** (`~/.traces/*.txt`): `====`/`----` delimited runs with `[ROLE]` markers
 - **LangSmith JSON**: exported via archie-tracing.py
 
-A reasoning-focused extraction has been injected below, surfacing the agent's actual words, decisions, and problem-solving narrative — not infrastructure metrics.
-
 ## Arguments
+
+### Reasoning Mode (default)
 
 `$ARGUMENTS` may contain any combination of:
 
@@ -21,14 +26,25 @@ A reasoning-focused extraction has been injected below, surfacing the agent's ac
 | `<file-path>` | Path to the trace file — JSON or plain text (positional) |
 | `--latest` | Use the most recently modified trace from `~/.traces/` (default when no path given) |
 | `--verbose` | Show full untruncated text for all messages |
-| `--focus AREA` | Focus output on a specific area (see Focus Mode below) |
+| `--focus AREA` | Focus output on a specific area: `decisions`, `todos`, `errors` |
 
-If no `<file-path>` is provided and `--latest` is not explicitly set, the parser defaults to `--latest`.
+### Extraction Mode
+
+When `--extract <type>` is present, the skill switches to artifact extraction:
+
+| Flag | Effect |
+|------|--------|
+| `--extract <type>` | Extraction type (see table below) |
+| `<path>` | Path to .json trace file or directory of trace files (fleet mode) |
+| `--output <dir>` | Output directory (required for `screenshots`, `source-files`) |
+| `--pattern <regex>` | Search pattern (required for `search`) |
+| `--context <int>` | Characters of context around matches (default: 200) |
+| `--verbose` | Include full untruncated content |
 
 ## Injected Data
 
 ```
-!`python3 ~/.claude/skills/trace/scripts/trace_parser.py $ARGUMENTS`
+!`if echo "$ARGUMENTS" | grep -q -- '--extract'; then python3 ~/.claude/skills/trace/scripts/trace_extract.py $(echo "$ARGUMENTS" | sed 's/--extract //'); else python3 ~/.claude/skills/trace/scripts/trace_parser.py $ARGUMENTS; fi`
 ```
 
 ## Error Handling
@@ -39,7 +55,9 @@ If no `<file-path>` is provided and `--latest` is not explicitly set, the parser
 - **If the trace has no runs**: The parser will report an empty trace. This may indicate a failed export.
 - **If `~/.traces/` is empty or missing**: The parser reports no traces found. Ask the user for a file path.
 
-## Your Task
+---
+
+## Reasoning Analysis (default)
 
 Using the reasoning extraction above, perform a review of **how the agent thought and worked** through the task. Structure your analysis around these 5 sections:
 
@@ -107,6 +125,53 @@ If `--focus AREA` was specified, concentrate the output on that area:
 - `errors` — Only error→response pairs. Evaluate debugging reasoning quality.
 
 When a focus mode is active, still produce all 5 analysis sections, but weight heavily toward the focus area and draw most examples from the focused data.
+
+---
+
+## Extraction Mode
+
+When `--extract <type>` is used, the skill extracts concrete artifacts from traces instead of performing reasoning analysis.
+
+### Extraction Types
+
+| Type | What It Extracts | Output |
+|------|-----------------|--------|
+| `screenshots` | Base64 PNG images from browser tool calls | PNG files to `--output` dir |
+| `source-files` | Source code from create/write/cat tool calls | Files preserving directory structure |
+| `spec-conflicts` | Specification contradictions in agent reasoning | Markdown to stdout |
+| `qa-verdicts` | QA checkpoint verdicts (APPROVED/FAIL/NO-GO) | Markdown table to stdout |
+| `self-healing` | Agent self-repair events (tool installs, env fixes) | Markdown to stdout |
+| `env-config` | Environment variables, auth patterns, config files | Categorized list to stdout |
+| `search` | Pattern search with deduplication across traces | Markdown results to stdout |
+
+### Examples
+
+```
+/trace --extract screenshots ~/traces/019e421e.json --output ./screenshots/
+/trace --extract source-files ~/traces/ --output ./recovered/
+/trace --extract spec-conflicts ~/traces/019dc1d7.json
+/trace --extract qa-verdicts ~/traces/
+/trace --extract self-healing ~/traces/019ea90b.json
+/trace --extract env-config ~/traces/019d3d2a.json
+/trace --extract search ~/traces/ --pattern "border-radius"
+```
+
+### Fleet Mode
+
+When the path argument is a directory, the extractor processes all `.json` files in it. Results are deduplicated across traces by content hash. Progress is reported to stderr.
+
+### After Extraction
+
+For file extractions (`screenshots`, `source-files`): report what was extracted, file counts, deduplication stats. Offer to open or preview the output.
+
+For text extractions, analyze the results:
+- **spec-conflicts**: assess severity and recommend which side to choose
+- **qa-verdicts**: summarize pass/fail trend across checkpoints
+- **self-healing**: assess whether environment provisioning needs fixing
+- **env-config**: flag any secrets or security concerns in discovered config
+- **search**: summarize patterns found and their significance
+
+---
 
 ## Formatting Rules
 
