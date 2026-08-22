@@ -455,6 +455,116 @@ class TraceParser:
         return "\n".join(lines)
 
     # -------------------------------------------------------------------
+    # Array-of-traces summary (e.g. archie-traces.py output)
+    # -------------------------------------------------------------------
+
+    def format_trace_list(self, traces: list[dict]) -> str:
+        """Format an array of trace summaries as an overview report."""
+        lines: list[str] = []
+
+        lines.append(f"# Trace Fleet Overview ({len(traces)} traces)")
+        lines.append("")
+
+        # Date range
+        starts = sorted(t.get("start_time", "") for t in traces if t.get("start_time"))
+        if starts:
+            lines.append(f"**Date range:** {str(starts[0])[:10]} to {str(starts[-1])[:10]}")
+
+        # Status breakdown
+        statuses: dict[str, int] = {}
+        for t in traces:
+            s = t.get("status", "unknown")
+            statuses[s] = statuses.get(s, 0) + 1
+        status_parts = [f"{count} {status}" for status, count in sorted(statuses.items(), key=lambda x: -x[1])]
+        lines.append(f"**Status:** {', '.join(status_parts)}")
+
+        total_runs = sum(t.get("total_runs", 0) for t in traces)
+        total_llm = sum(t.get("llm_runs", 0) for t in traces)
+        total_tool = sum(t.get("tool_runs", 0) for t in traces)
+        lines.append(f"**Total runs:** {total_runs:,} ({total_llm:,} LLM, {total_tool:,} tool)")
+        lines.append("")
+
+        # Per-trace table
+        lines.append("## Traces")
+        lines.append("")
+        lines.append("| # | Status | Runs | LLM | Tool | Start | Duration | Trace ID |")
+        lines.append("|---|--------|------|-----|------|-------|----------|----------|")
+
+        for i, t in enumerate(traces, 1):
+            status = t.get("status", "?")
+            runs = t.get("total_runs", 0)
+            llm = t.get("llm_runs", 0)
+            tool = t.get("tool_runs", 0)
+            start = str(t.get("start_time", ""))[:16]
+            start_dt = t.get("start_time")
+            end_dt = t.get("end_time")
+            duration = "-"
+            if start_dt and end_dt:
+                try:
+                    from datetime import datetime
+                    s = datetime.fromisoformat(str(start_dt).replace("Z", "+00:00")) if isinstance(start_dt, str) else start_dt
+                    e = datetime.fromisoformat(str(end_dt).replace("Z", "+00:00")) if isinstance(end_dt, str) else end_dt
+                    delta = e - s
+                    total_sec = int(delta.total_seconds())
+                    if total_sec >= 3600:
+                        duration = f"{total_sec // 3600}h {(total_sec % 3600) // 60}m"
+                    elif total_sec >= 60:
+                        duration = f"{total_sec // 60}m {total_sec % 60}s"
+                    else:
+                        duration = f"{total_sec}s"
+                except Exception:
+                    pass
+            tid = t.get("trace_id", "?")[:12]
+            lines.append(f"| {i} | {status} | {runs:,} | {llm:,} | {tool:,} | {start} | {duration} | `{tid}` |")
+
+        lines.append("")
+
+        # Group by status for quick analysis
+        errors = [t for t in traces if t.get("status") == "error"]
+        if errors:
+            lines.append("## Error Traces")
+            lines.append("")
+            for t in errors:
+                tid = t.get("trace_id", "?")[:12]
+                start = str(t.get("start_time", ""))[:16]
+                lines.append(f"- `{tid}` ({start}) — {t.get('total_runs', 0):,} runs")
+            lines.append("")
+
+        pending = [t for t in traces if t.get("status") == "pending"]
+        if pending:
+            lines.append(f"## Pending Traces ({len(pending)})")
+            lines.append("")
+            for t in pending:
+                tid = t.get("trace_id", "?")[:12]
+                start = str(t.get("start_time", ""))[:16]
+                runs = t.get("total_runs", 0)
+                lines.append(f"- `{tid}` ({start}) — {runs:,} runs")
+            lines.append("")
+
+        # If traces have child run data, parse each and summarize
+        with_runs = [t for t in traces if t.get("runs") and len(t["runs"]) > 0]
+        if with_runs:
+            lines.append("## Traces With Message Data")
+            lines.append("")
+            for t in with_runs:
+                tid = t.get("trace_id", "?")[:12]
+                doc = self.parse(t)
+                decisions = sum(1 for m in doc.reasoning_messages if m.is_decision)
+                errors = len(doc.errors)
+                todo_str = ""
+                if doc.todo_progress:
+                    tp = doc.todo_progress
+                    pct = (tp.completed_items / tp.total_items * 100) if tp.total_items else 0
+                    todo_str = f", todo {tp.completed_items}/{tp.total_items} ({pct:.0f}%)"
+                lines.append(
+                    f"- `{tid}`: {len(doc.reasoning_messages)} reasoning, "
+                    f"{decisions} decisions, {errors} errors{todo_str}"
+                )
+            lines.append("")
+
+        return "\n".join(lines)
+
+    # -------------------------------------------------------------------
     # Helpers
     # -------------------------------------------------------------------
 
@@ -837,8 +947,11 @@ def main():
             print(f"Error: Failed to parse JSON: {e}", file=sys.stderr)
             sys.exit(1)
         trace_parser = TraceParser(config)
-        doc = trace_parser.parse(data)
-        print(trace_parser.format_output(doc))
+        if isinstance(data, list):
+            print(trace_parser.format_trace_list(data))
+        else:
+            doc = trace_parser.parse(data)
+            print(trace_parser.format_output(doc))
 
 
 if __name__ == "__main__":
