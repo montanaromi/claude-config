@@ -99,5 +99,4 @@ To auto-activate whenever you cd into this project, add this to your shell confi
 ## Composability
 
 After bootstrap, suggest:
-- "Run `/blitzy-onboarding` to continue the full developer onboarding flow."
 - "Run `/onboard` to generate an architecture overview of this codebase."

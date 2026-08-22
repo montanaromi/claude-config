@@ -1,13 +1,41 @@
 ---
 name: jay
-description: Batch-create journal todos with metadata (due date, description, priority) and optionally sync them to Jira OSMR via jira-sync
-allowed-tools: [Read, Write, Edit, Glob, Grep, "Bash(cat:*)", "Bash(python3:*)", "Bash(source:*)"]
+description: Batch-create journal todos with metadata (due date, description, priority) and optionally sync them to a configurable Jira board via jira-sync
+allowed-tools: [Read, Write, Edit, Glob, Grep, "Bash(cat:*)", "Bash(python3:*)", "Bash(source:*)", "Bash(security:*)"]
 user_invocable: true
 ---
 
 # Tasks — Batch Todo Creator with Jira Sync
 
-Parse a list of tasks from the user's input, create them in today's journal, and optionally push them to Jira OSMR. Supports metadata: due date, description, priority, and assignee. Also handles Jira sync operations across multiple days.
+Parse a list of tasks from the user's input, create them in today's journal, and optionally push them to a configurable Jira board via jira-sync. Supports metadata: due date, description, priority, and assignee. Also handles Jira sync operations across multiple days.
+
+## Configuration
+
+Jay uses `jira-sync` to connect to Jira. Before first use, the user must configure their board and credentials.
+
+### Required Setup
+
+1. **Set the Jira board/project key** — defaults to `OSMR` if not configured:
+   ```bash
+   # Option 1: environment variable
+   export JIRA_PROJECT_KEY="YOUR-PROJECT"
+
+   # Option 2: jira-sync config file at ~/bin/.jira-sync.json
+   # { "project_key": "YOUR-PROJECT", "base_url": "https://your-org.atlassian.net" }
+   ```
+
+2. **Set the API key** — stored securely in the macOS Keychain (or env var on Linux):
+   ```bash
+   # macOS: jira-sync stores credentials in Keychain automatically
+   python3 ~/bin/jira-sync setup
+
+   # Linux/CI: use environment variables
+   export JIRA_API_TOKEN="your-api-token"
+   export JIRA_USER_EMAIL="you@company.com"
+   export JIRA_BASE_URL="https://your-org.atlassian.net"
+   ```
+
+If `jira-sync setup` has not been run, Jay creates journal entries locally and prompts: "Jira sync is not configured. Run `python3 ~/bin/jira-sync setup` to connect your board and API key."
 
 ## Arguments
 
@@ -26,7 +54,7 @@ Parse a list of tasks from the user's input, create them in today's journal, and
 | Flag | Effect |
 |------|--------|
 | (none) | Create in journal only, ask about Jira sync after |
-| `--jira` | Create in journal AND push to Jira OSMR immediately |
+| `--jira` | Create in journal AND push to Jira immediately |
 | `--sync` | Two-way sync with Jira (carry forward + pull + push) without creating new tasks. Supports date targets. |
 | `--dry-run` | Show what would be created without writing anything |
 | `--priority <level>` | Set default priority for all tasks: `low`, `medium`, `high`, `critical` (default: `medium`) |
@@ -75,13 +103,13 @@ If `$ARGUMENTS` is a sync request (e.g., "sync with jira", "sync yesterday and t
 For every task that does **not** already have a user-supplied description (via `--` or `desc:`), generate a brief description (1-3 sentences) using three voices. Before generating, read the agent reference files:
 - `~/.claude/skills/style/references/vonnegut-agent.md`
 - `~/.claude/skills/style/references/eb-white-agent.md`
-- `~/.claude/skills/sid/references/sid-agent.md`
+- `~/.claude/skills/stackoverflow/references/linus-agent.md`
 
 Each voice contributes one perspective to form a single merged description:
 
 - **Vonnegut** asks: What is the human cost if this doesn't get done? Who benefits? Say it plainly.
 - **White** asks: What exactly needs to change, and where? Be specific, concrete, no wasted words.
-- **Sid** asks: What context would a developer need to pick this up cold? What's the architectural surface area?
+- **Linus** asks: What is the simplest description of the actual problem? What data or structure is wrong?
 
 Synthesize all three into one concise description (not three separate paragraphs — one unified blurb). The description should be actionable and specific enough that someone unfamiliar with the task could start working on it.
 
@@ -152,7 +180,7 @@ python3 ~/bin/jira-sync push
 
 After push, the journal lines will have Jira keys embedded:
 ```
-- [TODO] OSMR-47: Fix login bug {due:2026-05-16, p:critical, @mike}
+- [TODO] PROJ-47: Fix login bug {due:2026-05-16, p:critical, @mike}
   - Auth callback returns 500 on SSO
 ```
 
@@ -184,7 +212,7 @@ Output a concise summary:
 
 ```
 Created N tasks in ~/notes/2026/05/2026-05-14.md
-Synced to Jira: N issues created in OSMR (or "skipped — run jira-sync setup first")
+Synced to Jira: N issues created (or "skipped — run `jira-sync setup` to configure your board and API key")
 
 Run `todos` to see your list, `jsync` to sync later.
 ```
@@ -197,12 +225,11 @@ Run `todos` to see your list, `jsync` to sync later.
 - **Past due dates**: Warn: "Due date 2026-05-10 is in the past — creating anyway."
 - **Invalid date**: Report and skip the date, create the task without a due date.
 - **No journal file**: Create it using the standard template (date header, `## Notes`, `## Todos`).
-- **jira-sync not installed or not configured**: Create journal entries, skip Jira, tell user how to set up.
+- **jira-sync not installed or not configured**: Create journal entries, skip Jira, prompt: "Run `python3 ~/bin/jira-sync setup` to configure your Jira board and API key."
 - **Very long task list (>20)**: Warn about overload, suggest splitting across days, but proceed if confirmed.
-- **Tasks with Jira keys already** (e.g., `OSMR-42: Fix bug`): Recognize the key, don't create a duplicate issue — just add to journal with the key.
+- **Tasks with Jira keys already** (e.g., `PROJ-42: Fix bug`): Recognize the key, don't create a duplicate issue — just add to journal with the key.
 
 ## Composability
 
-- After creating tasks: "Run `/next` to get a priority recommendation."
 - To sync later: "Run `jsync` to push to Jira."
 - To review: "Run `todos` to see today's full list."

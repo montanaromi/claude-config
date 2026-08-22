@@ -1,14 +1,14 @@
 ---
 name: linguist
 description: Text-to-speech and speech-to-text pipeline for Claude Code. Speaks TL;DR summaries of skill output aloud via pyttsx3, transcribes audio via faster-whisper. Use when any skill finishes and the user wants to hear results, or to capture voice input.
-allowed-tools: ["Bash(cd /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist && source .venv/bin/activate && python main.py:*)", "Bash(afplay:*)", "Bash(ls /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist:*)", "Bash(file /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist:*)", "Read"]
+allowed-tools: ["Bash(cd ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist} && source .venv/bin/activate && python main.py:*)", "Bash(afplay:*)", "Bash(ls ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist}:*)", "Bash(file ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist}:*)", "Read"]
 ---
 
 # Linguist — TTS & STT for Claude Code
 
 Give Claude Code a voice. This skill condenses output into a spoken summary — it does not read verbatim — and transcribes voice input back to text. Designed as a composable output layer for debate skills (`/book-club`, `/architects`, `/stackoverflow`, `/poetry`) and any other skill that produces text.
 
-**Scope:** Convert text to speech (TL;DR) or speech to text via the Linguist CLI at `/Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist`.
+**Scope:** Convert text to speech (TL;DR) or speech to text via the Linguist CLI at `${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist}`.
 
 ## Arguments
 
@@ -25,7 +25,7 @@ Give Claude Code a voice. This skill condenses output into a spoken summary — 
 
 ## Phase 1: Pre-flight
 
-1. Verify the Linguist venv exists at `/Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist/.venv/bin/activate`. If missing, stop: "Linguist venv not found. Run `python3 -m venv .venv && pip install -r requirements.txt` in `/Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist`."
+1. Verify the Linguist venv exists at `${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist}/.venv/bin/activate`. If missing, stop: "Linguist venv not found. Run `python3 -m venv .venv && pip install -r requirements.txt` in `${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist}`."
 2. Determine the mode from arguments:
    - `--speak` present → **SPEAK mode**
    - `--listen` present → **LISTEN mode**
@@ -55,11 +55,11 @@ Give Claude Code a voice. This skill condenses output into a spoken summary — 
 2. **Generate a tag** if `--tag` was not provided: use the current datetime.
 3. **Run the CLI to generate the audio:**
    ```
-   cd /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist && source .venv/bin/activate && python main.py speak --text "<condensed_text>" --tag "<tag>" [--speaker "<voice>"]
+   cd ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist} && source .venv/bin/activate && python main.py speak --text "<condensed_text>" --tag "<tag>" [--speaker "<voice>"]
    ```
 4. **Play the audio aloud** so the user actually hears it:
    ```
-   afplay /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist/archive/<tag>.wav
+   afplay ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist}/archive/<tag>.wav
    ```
 5. **Report:** "Spoke: `<condensed_text>` → `archive/<tag>.wav`"
 
@@ -67,13 +67,13 @@ Give Claude Code a voice. This skill condenses output into a spoken summary — 
 
 1. **Record audio** with the `--duration` flag to auto-stop after the specified seconds:
    ```
-   cd /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist && source .venv/bin/activate && python main.py listen --duration <duration> --tag "<tag>" 2>&1
+   cd ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist} && source .venv/bin/activate && python main.py listen --duration <duration> --tag "<tag>" 2>&1
    ```
    The CLI records in a background thread and auto-stops after the duration elapses. It then transcribes the recording and prints the result.
 
 2. **If the transcript was not printed**, transcribe manually:
    ```
-   cd /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist && source .venv/bin/activate && python main.py transcribe --path "archive/<tag>.wav" --tag "<tag>_transcript"
+   cd ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist} && source .venv/bin/activate && python main.py transcribe --path "archive/<tag>.wav" --tag "<tag>_transcript"
    ```
 3. **Return the transcribed text** to the conversation so other skills or the user can act on it.
 4. **Report:** "Heard: `<transcribed text>` (recorded `<duration>s` → `archive/<tag>.wav`)"
@@ -82,7 +82,7 @@ Give Claude Code a voice. This skill condenses output into a spoken summary — 
 
 1. **Run the CLI:**
    ```
-   cd /Users/mmontanaro-blitzy/Lab/Work/Sandbox/linguist && source .venv/bin/activate && python main.py transcribe --path "<file_path>" --tag "<tag>"
+   cd ${LINGUIST_DIR:-$HOME/Lab/Work/Sandbox/linguist} && source .venv/bin/activate && python main.py transcribe --path "<file_path>" --tag "<tag>"
    ```
 2. **Return the transcribed text** to the conversation.
 3. **Report:** "Transcribed: `<text>` from `<file_path>`"

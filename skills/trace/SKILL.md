@@ -143,6 +143,7 @@ When `--extract <type>` is used, the skill extracts concrete artifacts from trac
 | `self-healing` | Agent self-repair events (tool installs, env fixes) | Markdown to stdout |
 | `env-config` | Environment variables, auth patterns, config files | Categorized list to stdout |
 | `search` | Pattern search with deduplication across traces | Markdown results to stdout |
+| `report` | All extractors combined into a findings report | Markdown report to stdout (+ files if `--output`) |
 
 ### Examples
 
@@ -154,6 +155,8 @@ When `--extract <type>` is used, the skill extracts concrete artifacts from trac
 /trace --extract self-healing ~/traces/019ea90b.json
 /trace --extract env-config ~/traces/019d3d2a.json
 /trace --extract search ~/traces/ --pattern "border-radius"
+/trace --extract report ~/traces/
+/trace --extract report ~/traces/ --output ./findings/
 ```
 
 ### Fleet Mode
@@ -170,6 +173,15 @@ For text extractions, analyze the results:
 - **self-healing**: assess whether environment provisioning needs fixing
 - **env-config**: flag any secrets or security concerns in discovered config
 - **search**: summarize patterns found and their significance
+- **report**: Synthesize the extracted data into a narrative findings brief. Structure the output as:
+  1. **Executive Summary**: scale stats (traces, runs, files, tests), overall pipeline assessment
+  2. **Spec Conflicts**: group by type (design-level vs structural), quote agent reasoning, explain that conflicts originate in inputs not code
+  3. **Fix Trajectory**: analyze QA verdicts chronologically to show convergence (structural → pixel-perfect → polish)
+  4. **QA Rejections**: frame each rejection as the quality gate working — cite specific blockers
+  5. **Self-Healing**: detail agent autonomy in resolving environment issues — evidence of resilience
+  6. **Summary**: remaining blockers, actionable items, overall pipeline assessment
+  7. **Evidence Index**: preserve the structured evidence table with trace references
+  Write for a technical audience evaluating pipeline quality. Frame QA rejections as the system catching issues that would otherwise reach production. If `--output` was used, note that screenshots and source files were written to the output directory.
 
 ---
 
