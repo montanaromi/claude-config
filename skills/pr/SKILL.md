@@ -65,31 +65,19 @@ Auto-detect from the commits on the branch:
 
 ## Step 5: Generate PR Body
 
-The diff speaks for itself. Keep the body short — if the commit message is clear, the PR body adds only what the diff cannot show.
-
-Structure the body as:
-
-```markdown
-## Summary
-<1-3 sentences max. State the bug or motivation, then the fix. No bullet lists of files changed — the diff shows that.>
-
-## Test plan
-<2-4 actionable items: exact commands and manual verification steps>
-```
-
-**Do not include a "Changes" section.** The diff is the changes section. Duplicating it in prose wastes the reviewer's time.
+The body is a single plain-text paragraph — **no headers, no bullet lists, no sections, no test plan**. ~30 words max. State the motivation and what changed at a high level. The diff speaks for itself.
 
 ### Issue linking
-If `--fixes #N` or `--closes #N` was passed, add the footer after the test plan:
+If `--fixes #N` or `--closes #N` was passed, add the footer on a new line after the paragraph:
 
-```markdown
+```
 Fixes #123
 ```
 
 ### Body rules:
-- Focus on **why**, not **what** — the diff shows what changed.
-- The entire body should be under 10 lines. If you need more, the PR is too large — split it.
-- Test plan should be actionable — exact commands and specific manual steps.
+- **No markdown headers** (`##`, `###`, etc.) — plain text only.
+- **No "Summary", "Test plan", "Changes" sections** — just the paragraph.
+- ~30 words. Focus on **why**, not **what**.
 - **Never** include `Co-Authored-By`, `Co-authored-by`, or any authorship trailers.
 - **Never** include "Generated with Claude Code" or similar attribution lines.
 - **Never** list files changed, code patterns added, or restate what the diff shows.
