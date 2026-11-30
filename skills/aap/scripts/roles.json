@@ -1,0 +1,907 @@
+{
+ "_doc": "Role registry for aap_parse.py. Edit this file, not the parser, when an AAP renames a section or column. Phrases are matched against normalised text (lowercase, punctuation and ' · ' / '/' separators split into tokens). A phrase matches when all of its tokens appear in order-insensitive form in the target.",
+ "section_roles": {
+  "intent": [
+   "intent clarification",
+   "executive summary",
+   "core objective",
+   "core refactoring objective",
+   "technical interpretation",
+   "intent"
+  ],
+  "scope": [
+   "scope boundaries",
+   "scope"
+  ],
+  "scope_in": [
+   "exhaustively in scope",
+   "in scope",
+   "changes required",
+   "rule mandated files"
+  ],
+  "scope_out": [
+   "explicitly out of scope",
+   "out of scope",
+   "explicitly excluded",
+   "excluded"
+  ],
+  "source_inventory": [
+   "source inventory",
+   "reference only",
+   "parity oracle"
+  ],
+  "open_decisions": [
+   "open scope items",
+   "open decisions",
+   "open questions"
+  ],
+  "structure": [
+   "refactored structure",
+   "target structure",
+   "project structure",
+   "repository structure",
+   "cargo workspace",
+   "frontend spa",
+   "crate graph",
+   "target design"
+  ],
+  "file_map": [
+   "file by file",
+   "transformation plan",
+   "transformation mapping",
+   "change instructions",
+   "file inventory",
+   "files to create"
+  ],
+  "cross_file": [
+   "cross file dependencies"
+  ],
+  "execution": [
+   "wildcards and execution",
+   "one phase execution",
+   "execution order",
+   "checkpoints"
+  ],
+  "dependencies": [
+   "dependency inventory",
+   "pinned stack",
+   "packages",
+   "dependencies",
+   "container images",
+   "dependency updates",
+   "version selection"
+  ],
+  "coverage": [
+   "functional coverage",
+   "interface replacement",
+   "coverage map"
+  ],
+  "design_system": [
+   "design system compliance",
+   "component mapping",
+   "token mapping",
+   "gaps inventory",
+   "compliance summary",
+   "system identification"
+  ],
+  "ui": [
+   "user interface design",
+   "screen domains",
+   "responsive layout"
+  ],
+  "cross_cutting": [
+   "cross cutting decisions",
+   "identity and trust",
+   "audit of writes",
+   "data reach",
+   "shared components",
+   "legacy disposition",
+   "repository wide decisions"
+  ],
+  "research": [
+   "web search research"
+  ],
+  "patterns": [
+   "design pattern applications"
+  ],
+  "special_analysis": [
+   "special analysis",
+   "derive lane",
+   "audit tables",
+   "row shape",
+   "arithmetic",
+   "fixture"
+  ],
+  "escalations": [
+   "escalation log",
+   "escalations"
+  ],
+  "halts": [
+   "halt cases",
+   "halts"
+  ],
+  "verification": [
+   "verification",
+   "acceptance evidence",
+   "fix validation",
+   "bug elimination",
+   "regression check",
+   "test runtime",
+   "test setup",
+   "hygiene gates",
+   "sign off checklist",
+   "checks without a test file"
+  ],
+  "criteria": [
+   "success criteria",
+   "success criteria mapping",
+   "completion definition"
+  ],
+  "bindings": [
+   "verification bindings",
+   "binding definitions",
+   "bindings per criterion"
+  ],
+  "rules": [
+   "rules"
+  ],
+  "special_instructions": [
+   "special instructions",
+   "directives and constraints",
+   "constraints and their enforcement",
+   "request notation",
+   "notation",
+   "user examples"
+  ],
+  "preconditions": [
+   "preconditions",
+   "environment setup",
+   "runbook",
+   "local only operation"
+  ],
+  "risks": [
+   "research and execution risks",
+   "risks"
+  ],
+  "root_cause": [
+   "root cause"
+  ],
+  "diagnostics": [
+   "diagnostic execution",
+   "code examination",
+   "key findings",
+   "fix verification analysis"
+  ],
+  "fix_spec": [
+   "bug fix specification",
+   "definitive fix",
+   "fix specification"
+  ],
+  "data_contract": [
+   "record contract",
+   "row mapping",
+   "reconciliation",
+   "backfill"
+  ],
+  "attachments": [
+   "attachments"
+  ],
+  "seed_data": [
+   "seed rules",
+   "reward seed rules",
+   "seed data"
+  ]
+ },
+ "critical_section_roles": [
+  "file_map",
+  "dependencies",
+  "criteria",
+  "bindings",
+  "escalations",
+  "halts",
+  "rules",
+  "scope_in",
+  "scope_out"
+ ],
+ "templates": {
+  "refactor": {
+   "signals": [
+    "structure",
+    "file_map",
+    "dependencies",
+    "coverage",
+    "design_system",
+    "cross_cutting",
+    "special_analysis"
+   ],
+   "required": [
+    "intent",
+    "scope",
+    "structure",
+    "file_map",
+    "dependencies",
+    "verification",
+    "rules"
+   ]
+  },
+  "bugfix": {
+   "signals": [
+    "root_cause",
+    "fix_spec",
+    "diagnostics"
+   ],
+   "required": [
+    "intent",
+    "root_cause",
+    "fix_spec",
+    "scope",
+    "verification",
+    "rules"
+   ]
+  },
+  "feature": {
+   "signals": [
+    "ui",
+    "file_map",
+    "structure"
+   ],
+   "required": [
+    "intent",
+    "scope",
+    "file_map",
+    "verification",
+    "rules"
+   ]
+  }
+ },
+ "table_roles": {
+  "file_map": {
+   "columns": [
+    [
+     "target file",
+     "target",
+     "file",
+     "path"
+    ],
+    [
+     "transformation",
+     "action",
+     "change type",
+     "operation"
+    ],
+    [
+     "source file",
+     "source"
+    ],
+    [
+     "key changes",
+     "change",
+     "changes",
+     "purpose",
+     "description"
+    ]
+   ],
+   "sections": [
+    "file_map",
+    "scope_in"
+   ],
+   "probe": {
+    "any_column": "^(CREATE|MODIFY|UPDATE|DELETE|REMOVE|REFERENCE|RENAME|MOVE|EDIT)\\b",
+    "first_column": "^`[^`\\s]*(/|\\.[A-Za-z0-9]{1,6})[^`\\s]*`"
+   }
+  },
+  "scope_paths": {
+   "columns": [
+    [
+     "path pattern",
+     "path"
+    ],
+    [
+     "mode"
+    ],
+    [
+     "contents"
+    ]
+   ],
+   "sections": [
+    "scope_in",
+    "scope"
+   ]
+  },
+  "dependency": {
+   "columns": [
+    [
+     "package",
+     "name",
+     "crate",
+     "image",
+     "tool",
+     "library",
+     "module"
+    ],
+    [
+     "version",
+     "exact version",
+     "tag",
+     "exact tag",
+     "pin"
+    ],
+    [
+     "registry",
+     "purpose",
+     "reason",
+     "features",
+     "why",
+     "declared by",
+     "used by",
+     "install"
+    ]
+   ],
+   "sections": [
+    "dependencies"
+   ],
+   "probe": {
+    "any_column": "\\d+\\.\\d+(\\.\\d+)?"
+   }
+  },
+  "criteria": {
+   "columns": [
+    [
+     "criterion",
+     "success criterion",
+     "goal",
+     "expectation"
+    ],
+    [
+     "check",
+     "test",
+     "command",
+     "pass condition",
+     "passes when",
+     "expected result",
+     "what done means"
+    ]
+   ],
+   "sections": [
+    "criteria",
+    "bindings",
+    "verification",
+    "intent"
+   ]
+  },
+  "id_definitions": {
+   "columns": [
+    [
+     "label",
+     "id",
+     "symbol"
+    ],
+    [
+     "definition",
+     "request definition",
+     "requires",
+     "meaning",
+     "definition adopted"
+    ]
+   ],
+   "sections": [
+    "bindings",
+    "verification",
+    "rules",
+    "special_instructions"
+   ]
+  },
+  "escalation": {
+   "columns": [
+    [
+     "id",
+     "id trigger"
+    ],
+    [
+     "finding",
+     "evidence",
+     "found in",
+     "trigger"
+    ],
+    [
+     "resolution",
+     "decision",
+     "status",
+     "deciding clause"
+    ]
+   ],
+   "sections": [
+    "escalations",
+    "special_analysis"
+   ]
+  },
+  "halt": {
+   "columns": [
+    [
+     "id"
+    ],
+    [
+     "path"
+    ],
+    [
+     "why",
+     "blocked",
+     "no single result"
+    ]
+   ],
+   "sections": [
+    "halts"
+   ]
+  },
+  "rules": {
+   "columns": [
+    [
+     "rule",
+     "label"
+    ],
+    [
+     "what it requires",
+     "requires",
+     "requirement"
+    ],
+    [
+     "how this plan honours it",
+     "honours",
+     "honors",
+     "files it brings into scope"
+    ]
+   ],
+   "sections": [
+    "rules"
+   ]
+  },
+  "directives": {
+   "columns": [
+    [
+     "directive",
+     "constraint"
+    ],
+    [
+     "what it requires",
+     "requirement",
+     "requires"
+    ],
+    [
+     "where the plan applies it",
+     "enforced by",
+     "applies"
+    ]
+   ],
+   "sections": [
+    "special_instructions"
+   ]
+  },
+  "notation": {
+   "columns": [
+    [
+     "notation",
+     "symbol"
+    ],
+    [
+     "meaning",
+     "binding meaning"
+    ]
+   ],
+   "sections": [
+    "special_instructions"
+   ]
+  },
+  "env_vars": {
+   "columns": [
+    [
+     "variable"
+    ],
+    [
+     "default",
+     "local default"
+    ]
+   ],
+   "sections": [
+    "cross_cutting",
+    "preconditions"
+   ]
+  },
+  "endpoints": {
+   "columns": [
+    [
+     "method and path",
+     "method",
+     "route",
+     "rest resource",
+     "endpoint"
+    ],
+    [
+     "request",
+     "response",
+     "transaction",
+     "program",
+     "served"
+    ]
+   ],
+   "sections": [
+    "coverage",
+    "ui"
+   ]
+  },
+  "coverage": {
+   "columns": [
+    [
+     "transaction",
+     "job",
+     "program",
+     "flow",
+     "screen",
+     "bms map",
+     "subcommand",
+     "output"
+    ],
+    [
+     "file",
+     "handler",
+     "replacement",
+     "consumer",
+     "endpoints",
+     "outputs",
+     "classification"
+    ]
+   ],
+   "sections": [
+    "coverage",
+    "scope",
+    "scope_in",
+    "open_decisions",
+    "ui"
+   ]
+  },
+  "checkpoints": {
+   "columns": [
+    [
+     "checkpoint",
+     "phase",
+     "step"
+    ],
+    [
+     "paths",
+     "gate",
+     "check",
+     "passes when"
+    ]
+   ],
+   "sections": [
+    "execution",
+    "verification"
+   ]
+  },
+  "out_of_scope": {
+   "columns": [
+    [
+     "excluded",
+     "excluded item",
+     "excluded jobs",
+     "out of scope"
+    ],
+    [
+     "reason",
+     "how the file map honours it"
+    ]
+   ],
+   "sections": [
+    "scope_out",
+    "scope",
+    "open_decisions"
+   ]
+  },
+  "source_inventory": {
+   "columns": [
+    [
+     "source group"
+    ],
+    [
+     "request count",
+     "repository count",
+     "count"
+    ]
+   ],
+   "sections": [
+    "source_inventory",
+    "scope"
+   ]
+  },
+  "findings": {
+   "columns": [
+    [
+     "finding"
+    ],
+    [
+     "file line",
+     "location",
+     "file"
+    ],
+    [
+     "conclusion",
+     "impact"
+    ]
+   ],
+   "sections": [
+    "diagnostics",
+    "root_cause"
+   ]
+  },
+  "research": {
+   "columns": [
+    [
+     "question",
+     "topic"
+    ],
+    [
+     "finding",
+     "finding applied",
+     "finding the plan relies on"
+    ]
+   ],
+   "sections": [
+    "research"
+   ]
+  },
+  "components": {
+   "columns": [
+    [
+     "component",
+     "library component",
+     "behaviour"
+    ],
+    [
+     "import",
+     "import path",
+     "props",
+     "provides",
+     "component path"
+    ]
+   ],
+   "sections": [
+    "design_system",
+    "cross_cutting"
+   ]
+  },
+  "design_tokens": {
+   "columns": [
+    [
+     "token",
+     "category"
+    ],
+    [
+     "value",
+     "system token",
+     "bms value"
+    ]
+   ],
+   "sections": [
+    "design_system"
+   ]
+  },
+  "crate_graph": {
+   "columns": [
+    [
+     "crate",
+     "forbidden edge"
+    ],
+    [
+     "depends on",
+     "responsibility",
+     "enforcement"
+    ]
+   ],
+   "sections": [
+    "structure"
+   ]
+  },
+  "gaps": {
+   "columns": [
+    [
+     "gap"
+    ],
+    [
+     "resolution"
+    ]
+   ],
+   "sections": [
+    "design_system"
+   ]
+  },
+  "layers": {
+   "columns": [
+    [
+     "layer",
+     "writer"
+    ],
+    [
+     "identity",
+     "stores",
+     "access path",
+     "span",
+     "caller may supply"
+    ]
+   ],
+   "sections": [
+    "cross_cutting"
+   ]
+  },
+  "data_contract": {
+   "columns": [
+    [
+     "column",
+     "term"
+    ],
+    [
+     "value",
+     "source",
+     "definition",
+     "writes"
+    ]
+   ],
+   "sections": [
+    "data_contract",
+    "patterns"
+   ]
+  },
+  "type_mapping": {
+   "columns": [
+    [
+     "pic class",
+     "operands",
+     "result",
+     "codec",
+     "table"
+    ],
+    [
+     "rust type",
+     "sql type",
+     "replacement",
+     "reproduction",
+     "keys and indexes",
+     "converts between"
+    ]
+   ],
+   "sections": [
+    "patterns",
+    "special_analysis",
+    "intent"
+   ]
+  },
+  "audit_tables": {
+   "columns": [
+    [
+     "audit file",
+     "file id pattern"
+    ],
+    [
+     "covers",
+     "columns",
+     "programs covered"
+    ]
+   ],
+   "sections": [
+    "special_analysis"
+   ]
+  },
+  "mapping": {
+   "columns": [
+    [
+     "current element",
+     "cobol artefact",
+     "current"
+    ],
+    [
+     "target element",
+     "target owner",
+     "target"
+    ]
+   ],
+   "sections": [
+    "intent"
+   ]
+  },
+  "cross_file": {
+   "columns": [
+    [
+     "generated types",
+     "producer",
+     "module"
+    ],
+    [
+     "consumer",
+     "consumers",
+     "consumer screens",
+     "used by"
+    ]
+   ],
+   "sections": [
+    "cross_file"
+   ]
+  },
+  "test_locations": {
+   "columns": [
+    [
+     "kind",
+     "suite"
+    ],
+    [
+     "location",
+     "needs",
+     "verifies"
+    ]
+   ],
+   "sections": [
+    "scope_in",
+    "verification"
+   ]
+  },
+  "supply_chain_policy": {
+   "columns": [
+    [
+     "check",
+     "gate"
+    ],
+    [
+     "policy",
+     "enforcement"
+    ]
+   ],
+   "sections": [
+    "dependencies",
+    "verification"
+   ]
+  }
+ },
+ "critical_table_roles": [
+  "file_map",
+  "dependency",
+  "criteria",
+  "escalation",
+  "halt",
+  "rules"
+ ],
+ "id_families_min_defined": 1,
+ "count_nouns": [
+  "endpoints",
+  "transactions",
+  "jobs",
+  "subcommands",
+  "screens",
+  "routes",
+  "flows",
+  "queues",
+  "migrations",
+  "crates",
+  "programs",
+  "maps",
+  "criteria",
+  "bindings",
+  "rules",
+  "checkpoints",
+  "copybooks",
+  "tables",
+  "files",
+  "outputs",
+  "tests",
+  "escalations"
+ ],
+ "open_status": "\\b(open|pending|unresolved|blocked|awaiting|tbd|to be decided|escalated|needs (?:user|human) (?:input|decision)|undecided)\\b",
+ "placeholder": "\\b(TBD|TODO|FIXME|TBA|XXX)\\b|\\?\\?\\?|\\bto be (?:determined|decided|confirmed)\\b|<\\s*(?:placeholder|insert|fill)[^>]*>",
+ "loc_defaults": {
+  "source": 250,
+  "frontend": 150,
+  "tests": 200,
+  "migrations": 80,
+  "config": 30,
+  "docs": 120,
+  "generated": 0,
+  "modify": 50,
+  "glob_multiplier": 4
+ }
+}
