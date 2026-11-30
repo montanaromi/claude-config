@@ -75,6 +75,7 @@ Pathway: Standard | Directive
 - MUST NOT expand architecture beyond request scope
 - MUST NOT include unrelated refactoring or feature additions
 - MUST preserve all code not directly related to modifications
+- Bug Fix defaults to the narrowest layer that resolves the defect. Schema, migration and data-repair directives require explicit justification that a code-level fix is insufficient, and MUST first confirm which repository owns the schema.
 
 **Overarching Objective:** Every directive set MUST open with a single-sentence objective statement defining the end-state outcome. Format: `OBJECTIVE: [Measurable outcome that defines done]`. Placed before all CRITICAL Directive blocks.
 
@@ -111,7 +112,9 @@ This preserves prompt space for substantive fixes while ensuring trivial items a
 
 #### Category-Specific Directive Constraints
 
-**Bug Fix:** MUST include: reproduction trigger, expected vs actual behavior, affected component boundaries.
+**Bug Fix:** MUST include: reproduction trigger, expected vs actual behavior, affected component boundaries. Before authoring, every symbol and file named in the report MUST be resolved by search in the working tree, and the directive set MUST anchor on the resolved location, stating explicitly where it diverges from the report. Issue-tracker file paths, line numbers and root-cause comments are symptom reports, not addresses — a ticket older than one release cycle is assumed stale until each claim is confirmed. If the target repository is not readable (uninitialized submodule, missing clone), STOP and report it as a blocking condition; do not author a directive set from the report alone.
+
+**Specification discovery (Bug Fix, Refine PR):** When a directive defines behavior for a path that previously crashed or was undefined, scan for governing specification first — tech spec sections, requirement IDs, `CLAUDE.md`, ADRs — and cite the requirement rather than inventing semantics. A fix that chooses behavior where a requirement already states it is a scope violation, not a judgment call.
 
 **Fix Security Vulnerabilities:** MUST include: CVE identifiers or specific vulnerability descriptions, affected components, severity classification.
 
@@ -134,6 +137,8 @@ This preserves prompt space for substantive fixes while ensuring trivial items a
 
 **Code Translation/Rewrite Detection:** If the request involves translating code from one language or paradigm to another (e.g., C→Rust, Python→Go, class-based→functional, monolith→microservices), apply ALL **Translation Quality Gates** (Gates 1–18) from the reference section below during DRL construction and Phase 4 prompt generation. These gates are mandatory additions to the standard 6 sections — not optional enhancements.
 
+**Absent-Requirement Review (Extended tier):** The 18 gates and the `/chuck` checklist both validate requirements that are *present*. Neither scans for a requirement that is *absent*. For Extended-tier prompts, run `/architects` on the DRL before Phase 4. In the CardDemo run that step produced three findings no gate or checklist item reached — a process-local locking option that was unsound across multiple processes, absent database migration ownership, and batch checkpoint-restart dropped from a mainframe source that had it — and a focused follow-up found an increment-by operation that was not idempotent under at-least-once delivery, which would have corrupted account balances silently. All four were missing requirements, not badly specified ones.
+
 #### 6 Mandatory Sections
 
 **1. CORE OBJECTIVES** — Primary goals, measurable outcomes, success criteria.
@@ -148,7 +153,13 @@ This preserves prompt space for substantive fixes while ensuring trivial items a
 
 **6. RULES** — Enforceable constraints that govern implementation behavior beyond what architecture and requirements specify. Rules are the bridge between intent and execution — they encode decisions that would otherwise be lost between the prompt and the delivered artifact.
 
-**When to include rules:** Every standard pathway prompt MUST include Section 6. For greenfield projects, infer rules from the stated architecture and constraints. For existing codebases, scan for `rules/`, `CLAUDE.md`, `.cursorrules`, or equivalent rule directories and incorporate applicable rules by reference.
+**Where rules go — read this before authoring any.** Rules MUST be delivered through the platform rule channel (Settings > Rules) or as prose in refinement instruction text. A labeled rule block inside the prompt body does NOT reliably transmit. Section 6 exists to author and track rules; the prompt carries a pointer to them, not their text.
+
+**Empirical basis (CardDemo COBOL→Rust+TypeScript, 2026-10):** a 19-rule block inside the prompt body produced an AAP in which **9 rules left zero trace** — R2, R5, R6, R9, R11, R12, R13, R17 and R19 each occurred 0 times — and 4 more received back-mapped definitions that did not match their intent. A rule survived only when it was ALSO stated outside the rule block, in CORE OBJECTIVES or TARGET ARCHITECTURE prose. The same rules, resupplied as prose in refinement text, bound all twelve executing agents on the next revision. The identical failure hit a labeled FILES block, which the AAP reported as "a FILES list the prompt omits." Declarative constraint lists in the prompt body are the failure mode; objectives, architecture, mappings and invariants transmit reliably.
+
+**Consequence for authoring:** write rules as plain prose with RFC 2119 keywords. Sigil notation and tabular rule blocks are acceptable for architecture, mappings and invariants, and MUST NOT be used for rules.
+
+**When to include rules:** Every standard pathway prompt MUST author Section 6 and MUST name the delivery channel for each rule. For greenfield projects, infer rules from the stated architecture and constraints. For existing codebases, scan for `rules/`, `CLAUDE.md`, `.cursorrules`, or equivalent rule directories and incorporate applicable rules by reference.
 
 **Rule Authoring Standards:**
 
@@ -185,9 +196,12 @@ When existing rules are found, reference them by path rather than duplicating co
 
 | Status | Content |
 |--------|---------|
-| PROHIBITED | Code snippets, file structure diagrams, directory trees, verbose examples |
+| PROHIBITED | Code snippets, directory trees, verbose examples |
 | PERMITTED | API contracts, interface type definitions, data model schemas |
 | PERMITTED | Text-based architecture diagrams (runtime topology, dependency flow, state machines) |
+| REQUIRED | File organization as prose inside TARGET ARCHITECTURE — named destinations, one line each |
+
+**File organization (resolves the Golden Rule 8 conflict):** Blitzy's Golden Rule 8 requires explicit file-organization decisions with no fallback options, while this policy prohibits directory trees. Satisfy both by naming destinations in prose within Section 2 — "domain services live in crates/domain; repository implementations in crates/persistence" — rather than drawing a tree or isolating a FILES block. A labeled FILES block does not transmit (see Section 6's empirical basis); prose inside TARGET ARCHITECTURE does.
 
 #### Validation Before Presenting DRL
 
@@ -196,7 +210,9 @@ When existing rules are found, reference them by path rather than duplicating co
 - All referenced components defined or exist in codebase
 - Measurable success metrics
 - Technology versions specified where compatibility matters
-- Zero code snippets or file structure diagrams
+- Zero code snippets or directory trees
+- **Every count verified against its own enumeration.** Recount each total ("27 endpoints", "19 screens", "15 jobs") from the list it summarizes before presenting, and check the figure is identical everywhere it appears. In the CardDemo run three counts were wrong or inconsistent across sections, and the AAP caught a screen-count error the DRL carried into generation: 19 screens could not coexist with two in-scope transactions whose BMS maps the count excluded.
+- Rules authored per Section 6, each with its delivery channel named
 
 **User Prompt:** "USER NEXT STEPS: Return YES if aligned or completed DRL when ready."
 
@@ -306,7 +322,7 @@ Output validation summary with inferences applied and assumptions confirmed.
 
 ## Composability
 
-- Validate generated prompts with `/chuck` before delivery to Blitzy.
+- Validate generated prompts with `/chuck` before delivery to Blitzy. **Known blind spot:** `/chuck` validates internal consistency, not channel viability. It approved consolidating platform rules into the prompt body three times in the CardDemo run — the decision that caused 9 of 19 rules to vanish. An APPROVED verdict says nothing about whether a rule block will transmit, and nothing about a requirement that was never written. Pair it with `/architects` on Extended-tier work.
 - After prompt generation, run `/commit` to stage the artifact.
 - Use `/skill-writer z` to iteratively improve this skill's quality gates.
 - When the DRL produces a spec-level artifact, review with `/tech-spec` before generating the prompt.
@@ -321,7 +337,44 @@ Output validation summary with inferences applied and assumptions confirmed.
 
 When a prompt generated by z produces a deliverable that undergoes post-delivery review, record: (1) which gates caught real issues, (2) which gates were false positives (over-specified, created unnecessary work), (3) which production bugs were missed by all gates. Append calibration notes to individual gate descriptions as data accumulates. Gate 7's calibration note (A/B empirical data on prompt tier vs project complexity) is the template for future calibration entries.
 
-**Gates 12–18 status:** Derived from a single migration (curl C→Rust, 2026-04). Calibration data from additional migrations (Python→Go, Java→Kotlin, monolith→microservices) SHOULD be appended as it becomes available. Until calibrated across 3+ migrations, treat Gates 12–18 thresholds as provisional.
+**Gates 12–18 status:** Derived from two migrations — curl C→Rust (2026-04) and CardDemo COBOL→Rust+TypeScript (2026-10). Calibration data from a third (Python→Go, Java→Kotlin, or monolith→microservices) SHOULD be appended before treating the thresholds as settled.
+
+### Calibration entry — CardDemo COBOL→Rust+TypeScript (2026-10)
+
+~27k LoC COBOL across 44 programs → Rust workspace plus React/shadcn frontend. Three AAP revisions reviewed.
+
+**Gates that caught real issues:**
+- **Gate 11** (consistency model delta) returned the highest value of any gate. It forced an examination of CICS SYNCPOINT and MQ once-only delivery against PostgreSQL and AMQP, which surfaced a reply-published-outside-the-unit-of-work exposure the COBOL itself carries. The plan logged it as a named escalation requiring a dated reviewer signature rather than passing it silently.
+- **Gate 9** (wiring) and **Gates 12/13** (config propagation, registration pairing) were absorbed into a derive-lane audit with bidirectional coverage checks — every module citing a rule ID, every cited ID resolving to an audit row.
+- **Gate 7** (tier matching) held: the project sat above the Medium boundary and Extended was correct.
+
+**Gates that overclaimed or misfired:**
+- **Gate 6** (unsafe audit) overclaims in Rust. `#![forbid(unsafe_code)]` covers first-party crates only; tokio, sqlx and the AWS/AMQP clients contain `unsafe` by necessity. State the claim as "zero first-party unsafe, dependencies audited" and pair it with `cargo-deny`.
+- **Gate 2** (zero-warning) and **Gate 16** (nullability) are near-washes against a Python baseline with `ruff`, `mypy --strict` and `pytest -W error`. Do not cite them as language-migration benefits.
+- **Gate 18** (lossless type mapping) is *introduced* by Rust rather than solved by it — Python integers are arbitrary precision, so truncation does not exist there. It also vanished entirely from the first two AAP revisions because its rule lived only in the prompt's rule block.
+
+**Missed by all gates:** an increment-by operation applied under at-least-once delivery, which double-applies on redelivery and corrupts balances silently; absent batch checkpoint-restart semantics the mainframe source had implicitly; absent database migration ownership during rolling deploys. None is a gate failure — all three are *absent requirements*, which no gate scans for. See Absent-Requirement Review above.
+
+**Language-choice note:** four mechanisms justify Rust for a fixed-point/sentinel-heavy migration — newtype algebra over domain quantities, compile-time-verified SQL, crate-boundary layering that fails to link rather than fails a lint, and type-level sync/async lock distinction. The cost is a compile-test-fix loop measured in minutes rather than seconds, which reduces iterations inside the reasoning window. Keep the crate graph shallow.
+
+### Calibration entry — null role dereference, ticket-sourced bug fix (2026-10)
+
+Bug Fix directive pathway. One directive set, 9 directives, authored from a ticket and its five comments with **no readable checkout** — the target submodule was uninitialized and the run proceeded anyway. Compared afterwards against a prompt for the same ticket written with codebase access.
+
+**Four factual errors, none detectable from the ticket:**
+- Directives 6 and 7 placed migrations in the backend service repository. Schema and migrations live in a separate shared schema package, so both were unexecutable by construction.
+- Directive 6 scoped the backfill to the team-membership role column, following a 14-month-old comment. The production crashes that reopened the ticket were on the user's own role column, a second nullable column the ticket never names. The data fix did not reach the live crash.
+- Directives 1 and 2 named the service module for the response mapper, which lives in a utilities module and has no dereference of its own — it fails through its callee. The directive instructed replacing code that does not exist in a file that does not contain the symbol.
+- Directive 8 invented test paths; the repository convention is route-level test directories with in-memory service fakes.
+
+**One semantic error:** the set chose "backfill nulls to the least-privileged role," which contradicts the governing requirement (a tech-spec requirement: a missing role denies). Backfilling converts a deny into an allow. The run raised this as an open question twice without searching for a specification that already answered it. Scope also inflated into schema, migration, lock management and deploy ordering — three of nine directives — to solve a problem the correct fail-closed handling makes benign.
+
+**What the grounded prompt did instead, and got right:** resolved every symbol by search and stated both divergences from the ticket explicitly; found two additional live dereference sites by scanning (an enum construction in a lookup response, and a role read in a project-membership query); read both response models and derived *different* null handling for each, which is why the question could not be answered by choosing; confirmed the RBAC checker already ignores null membership roles; and scoped the data fix out entirely.
+
+**What the directive set still did better:** binary pass/fail per directive, dependency annotations, the self-verification directive, explicit non-replayability of production correlation IDs, and sibling-pattern scanning as a requirement rather than a scope exclusion. The grounded prompt lacked all five and needed three revisions to reach them.
+
+**Conclusion:** structure transferred, facts did not. Chuck approved the set twice; both passes validated the prompt against the architecture the prompt itself asserted. Reading the codebase was available at authoring time for the cost of one `git submodule update --init`. This entry is the basis for the Bug Fix symbol-resolution requirement, the specification-discovery paragraph, and the narrowest-layer scope rule.
+
 
 ---
 

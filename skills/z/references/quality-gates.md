@@ -2,6 +2,8 @@
 
 **Gates 1, 2, 8, 9, 10, 12, 13** are universal — they apply to ALL generated prompts regardless of category. Gates 3–7 and 11 apply specifically to code translation, rewrite, and re-platform requests. Gates 14–18 apply specifically to **language migration** requests (code translation, rewrite, re-platform) and encode concurrency and type-system failure modes empirically observed in C→Rust, Python→Go, and similar migrations. All applicable gates MUST appear in the generated prompt's Validation Framework section.
 
+**What these gates do not do.** Every gate below validates a requirement that is present. None scans for a requirement that is absent. On Extended-tier work, pair the gate audit with `/architects` on the DRL — see Absent-Requirement Review in SKILL.md. Gates also do not transmit on their own: a gate whose only enforcement is a rule in the prompt body may vanish with that rule (see Gate 18's calibration note). Confirm each gate appears in the returned plan, not merely in the prompt.
+
 **Gate 1 — End-to-End Boundary Verification**
 The deliverable is NOT complete until the output artifact processes at least one real-world input and produces verifiably correct output. For daemons: must respond to a live request. For libraries: existing caller code must link and run. For compilers/transformers: must process a real input file. Unit tests that mock I/O do not satisfy this gate. State the concrete verification artifact in the prompt.
 
@@ -19,6 +21,8 @@ For any drop-in replacement claim (same ABI, same CLI flags, same wire protocol,
 
 **Gate 6 — Unsafe/Low-Level Code Audit**
 The count of dangerous patterns (unsafe blocks, raw pointers, unvalidated external input, shell interpolation, SQL string concatenation, eval) MUST be documented in the deliverable. Any count above 50 requires a formal review and per-site justification. Interface boundaries (FFI, IPC, subprocess, external commands) are highest risk — each requires a corresponding test.
+
+**Calibration note (CardDemo COBOL→Rust, 2026-10):** `#![forbid(unsafe_code)]` satisfies this gate for **first-party crates only**. Async runtimes, database drivers and broker clients contain `unsafe` by necessity, so a tree-wide count of zero is an overclaim. State the claim as "zero first-party unsafe, dependencies audited" and pair it with a dependency advisory check (`cargo-deny` or equivalent). The audit that survives in a memory-safe language is the other half of the list: interpolated SQL, process spawn, and deserialization of untrusted bytes. Add a totality requirement for any parser over externally supplied bytes — memory safety prevents corruption, not a panic on a short slice.
 
 **Gate 7 — Prompt Tier / Scope Matching**
 The prompt complexity MUST match the project complexity. Use this mapping:
@@ -42,6 +46,12 @@ Test specifications MUST have a runnable execution path. At minimum: a CI job de
 **Gate 11 — Consistency Model Delta Coverage (Re-Platforms)**
 When a re-platform changes the consistency model (e.g., SQL transactions → eventual consistency, monolith → event choreography, synchronous → async), the deliverable MUST enumerate lost atomicity or ordering guarantees and either: (a) accept each with documented rationale, or (b) provide compensating mechanism tests (saga rollback, idempotency, dead-letter handling). Dependency substitutions (e.g., replacing one TLS library, database driver, or message broker with another) MUST enumerate known behavioral differences at the boundary.
 
+**Calibration note (CardDemo COBOL→Rust, 2026-10):** highest-value gate of the eighteen in this migration. Forcing an enumeration of CICS SYNCPOINT and MQ once-only delivery against PostgreSQL transactions and AMQP surfaced an exposure the *source* carries — a reply published outside the unit of work before the database write, so a requester can hold a decision that was never recorded. The plan logged it as a named escalation requiring a dated reviewer signature rather than accepting it silently, which is the correct outcome: the gate's value is forcing the exposure into the open, not eliminating it.
+
+Two additions this migration earned:
+- **Guarantees can move in the favorable direction.** Collapsing two datastores into one removes a two-phase commit. Enumerate the compensation and rollback paths this makes dead, and document them as deliberately not ported. Faithfully translating dead compensation logic is a real failure mode.
+- **At-least-once delivery breaks increment-by.** When once-only delivery becomes at-least-once, every non-idempotent write MUST be named. Naming an idempotency key is not sufficient — the key MUST be enforced by a database constraint, with the insert ordered *before* the increment and the increment conditional on insert success. A redelivered message must replay a stored outcome rather than recompute a decision against state the first attempt already moved.
+
 **Gate 12 — Config Propagation Tracing (Data Layer)**
 Every field on a config/options/shared-state struct MUST have a verified **write-site** AND a **read-site** reachable from the application entry point. The deliverable MUST include a propagation audit naming both sites per field. Fields intentionally without a read-site MUST be annotated `// UNREAD: reserved` and excluded from the public API.
 
@@ -62,3 +72,7 @@ When the target introduces concurrency absent from the source, every shared data
 
 **Gate 18 — Lossless Type Mapping**
 Every narrowing numeric cast (e.g., `i64 → i32`, `size_t → int`) MUST use a checked or saturating conversion — not a bare cast. The target language's truncation lint MUST be set to deny/error (`#[deny(clippy::cast_possible_truncation)]`, `-Wconversion -Werror`). Every intentional narrowing cast that survives the lint MUST carry an inline `// TRUNCATION:` justification comment.
+
+**Calibration note (CardDemo COBOL→Rust, 2026-10):** source-language direction matters. Migrating *from* a language with arbitrary-precision integers (Python, Ruby, COBOL display numerics) means the target *introduces* the truncation bug class rather than solving it — this gate is a cost of the migration, not a benefit of it, and MUST NOT be cited as a reason to choose the target. It also vanished entirely from two AAP revisions because its enforcement lived only in the prompt's rule block; the lint attribute is the whole gate, so if the rule carrying it does not transmit, nothing else in the prompt implies it. Verify the lint attribute appears in the plan, not just the rule.
+
+**Related, same cause:** a newtype algebra over domain quantities is the stronger version of this gate when the source encodes semantics in field declarations (COBOL PIC clauses, fixed-width record layouts). Mapping every declared quantity to one bare numeric type discards information the source carried and forces recovery by audit. Distinct types per quantity make the invalid operation fail to compile.
