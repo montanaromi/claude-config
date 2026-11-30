@@ -531,7 +531,7 @@ def run(out: Path, loc_create: int | None, loc_modify: int | None) -> dict:
         if f["role"] in reg["critical_section_roles"] and f["level"] >= 2:
             body = [l for l in lines[f["start"]:f["end"]] if l.strip()]
             has_children = any(g["parent"] == f["id"] for g in frags)
-            if len(body) <= 1 and not has_children:
+            if sum(len(l.strip()) for l in body) < 120 and not has_children:
                 F.add("SECTION-EMPTY", "WARN", f"Section '{f['title']}' ({f['role']}) has no content; its substance may live "
                       "in other sections", [f"{f['slug_path']}@L{f['start']}"])
 
